@@ -931,3 +931,175 @@ button:disabled {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ==========================================================================
+   MONTHLY INTERACTIVE CALENDAR GRID (Desktop & iPad 50/50 Split-View)
+   ========================================================================== */
+.cal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.cal-nav-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-month-title {
+  font-size: 16px;
+  font-weight: 800;
+  min-width: 142px;
+  text-align: center;
+}
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.cal-blank {
+  background: transparent;
+  border: 1px dashed transparent;
+  min-height: 62px;
+}
+
+.cal-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+  min-height: 68px;
+  padding: 5px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  gap: 3px;
+  overflow: hidden;
+}
+
+@media (min-width: 620px) {
+  .cal-cell {
+    min-height: 86px;
+    padding: 6px 7px;
+  }
+}
+
+.cal-cell.past {
+  opacity: 0.56;
+  background: var(--bg-subtle);
+}
+
+.cal-cell.rest25 {
+  background: var(--status-green-bg);
+  border-color: var(--status-green-border);
+}
+
+.cal-cell.paused {
+  background: var(--status-yellow-bg);
+  border-color: var(--status-yellow-border);
+}
+
+.cal-cell.exam {
+  background: var(--status-red-bg);
+  border-color: var(--status-red-border);
+}
+
+.cal-cell.today {
+  border: 2px solid var(--accent);
+}
+
+.cal-cell.selected {
+  box-shadow: 0 0 0 2px var(--pink-mdcu);
+  border-color: var(--pink-mdcu);
+}
+
+.cal-day-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.cal-day-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.cal-cell.today .cal-day-num {
+  background: var(--accent);
+  color: #ffffff;
+}
+[data-theme="dark"] .cal-cell.today .cal-day-num {
+  color: #042f2e;
+}
+
+.cal-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+}
+
+.cal-chip {
+  display: block;
+  width: 100%;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  padding: 1px 4px;
+  border-radius: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.cal-chip.accent { background: var(--accent-soft); color: var(--accent-text); }
+.cal-chip.pink { background: var(--pink-soft); color: var(--pink-mdcu); }
+.cal-chip.green { background: var(--status-green-bg); color: var(--status-green); }
+.cal-chip.yellow { background: var(--status-yellow-bg); color: var(--status-yellow); }
+.cal-chip.red { background: var(--status-red-bg); color: var(--status-red); }
+
+.cal-detail-card {
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  background: var(--bg-elevated);
+  margin-bottom: 12px;
+}
