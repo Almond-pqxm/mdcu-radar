@@ -222,7 +222,7 @@
       ui.calYear = parseInt(pParts[0], 10);
       ui.calMonth = parseInt(pParts[1], 10);
     }
-    var cal = E.buildMonthCalendar(appState, ui.calYear, ui.calMonth, activeDate);
+    var cal = E.buildMonthCalendar(appState, ui.calYear, ui.calMonth);
     if (!ui.calSelectedDate || !cal.daysByDate[ui.calSelectedDate]) {
       ui.calSelectedDate = cal.daysByDate[activeDate] ? activeDate : cal.firstDateStr;
     }
@@ -293,14 +293,19 @@
     }
 
     var ms = sched.monthSummary;
-    var projRows = ms.courseProjections.length
-      ? ms.courseProjections.map(function (p) {
-          return '<div style="display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px solid var(--border-color);">' +
+    var endSnap = cal.monthEndCourses || [];
+    var doneCountAtMonthEnd = endSnap.filter(function (x) { return x.isCompleted; }).length;
+    var projRows = endSnap.length
+      ? endSnap.map(function (p) {
+          var statusHtml = p.isCompleted
+            ? '<span class="badge green">จบ 100% (' + p.total + '/' + p.total + ')</span>'
+            : ('<span>' + p.currentDone + ' → <strong>' + p.projectedDone + '/' + p.total + '</strong> ' + esc(p.unit) + '</span>');
+          return '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--border-color);">' +
             '<span><strong>' + esc(p.name) + '</strong></span>' +
-            '<span>' + p.currentDone + ' → <strong>' + p.projectedDone + '/' + p.total + '</strong> ' + esc(p.unit) + ' (+' + p.addedUnits + ')</span>' +
+            statusHtml +
           '</div>';
         }).join('')
-      : '<p style="font-size:13px;color:var(--text-muted);">อยู่ในช่วงซ้อมโจทย์ Phase 4 / Tapering หรือพักค่าย</p>';
+      : '<p style="font-size:13px;color:var(--text-muted);">ยังไม่มีคอร์สที่เริ่มเรียน</p>';
 
     var mileRows = ms.milestones.map(function (m) {
       var tagCls = m.daysLeft < 0 ? 'badge green' : (m.daysLeft <= 35 ? 'badge red' : 'badge accent');
@@ -331,7 +336,7 @@
       '<div class="cal-grid">' + cellsHtml + '</div>',
       selHtml,
       '<div class="month-grid">',
-        '<div class="radar-box"><h4>📈 คาดการณ์ EP 30 วันข้างหน้า</h4>' + projRows + '</div>',
+        '<div class="radar-box"><h4>📈 สถานะคอร์สเมื่อสิ้นเดือน ' + esc(cal.thaiMonthYear) + ' (จบ ' + doneCountAtMonthEnd + '/' + appState.courses.length + ')</h4>' + projRows + '</div>',
         '<div class="radar-box"><h4>🏁 หมุดหมายสำคัญ (G0–G7)</h4>' + mileRows + '</div>',
       '</div>'
     ].join('');
@@ -883,11 +888,22 @@
 
     // Date Simulator
     document.getElementById('inputSimDate').addEventListener('change', function (e) {
-      appState.settings.activeDateOverride = e.target.value || null;
+      var val = e.target.value || null;
+      appState.settings.activeDateOverride = val;
+      if (val) {
+        var sp = val.split('-');
+        ui.calYear = parseInt(sp[0], 10);
+        ui.calMonth = parseInt(sp[1], 10);
+        ui.calSelectedDate = val;
+      }
       renderAll();
     });
     document.getElementById('btnResetToday').addEventListener('click', function () {
       appState.settings.activeDateOverride = null;
+      var tp = E.getTodayBkk().split('-');
+      ui.calYear = parseInt(tp[0], 10);
+      ui.calMonth = parseInt(tp[1], 10);
+      ui.calSelectedDate = E.getTodayBkk();
       renderAll();
       showToast('กลับมาตารางวันนี้แล้ว');
     });
