@@ -1190,6 +1190,185 @@
     return false;
   }
 
+  var TH_MONTHS_FULL = [
+    'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+    'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+  ];
+
+  var SHORT_COURSE_LABELS = {
+    posn_rotation: 'Rot',
+    posn_thermal: 'Therm',
+    posn_em: 'EM',
+    posn_osc_optics: 'Osc/Opt',
+    posn_lab_mocks: 'Mock',
+    chem_l3: 'Chem3',
+    chem_l4: 'Chem4',
+    chem_uc18: 'UC18',
+    chem_uc19: 'UC19',
+    bio_tinbio: 'Tinbio',
+    bio_essential: 'EssBio',
+    bio_mockup: 'MockBio',
+    phy_ap39: 'AP39',
+    phy_ap25: 'AP25',
+    phy_ap26: 'AP26',
+    math_tcas: 'Math',
+    math_upskill: 'Upskill',
+    eng_main: 'Eng',
+    eng_ielts: 'IELTS',
+    eng_tgat1: 'TGAT1',
+    eng_alevel: 'AL-Eng',
+    tpat1_course: 'TPAT1',
+    thai_social: 'ไทยสังคม'
+  };
+
+  function makeSlotChip(slot) {
+    if (!slot) return null;
+    if (slot.kind === 'COURSE') {
+      var shortName = SHORT_COURSE_LABELS[slot.courseId] || slot.group;
+      return { text: shortName + ' #' + slot.epNumber, tone: slot.group === 'สอวน.' ? 'pink' : 'accent' };
+    }
+    if (slot.kind === 'REST') return { text: 'พัก 100%', tone: 'green' };
+    if (slot.kind === 'PAUSE') return { text: 'พักค่าย', tone: 'yellow' };
+    if (slot.kind === 'MVD') return { text: 'MVD 15m', tone: 'yellow' };
+    if (slot.kind === 'EXAM') return { text: 'สอบจริง!', tone: 'red' };
+    if (slot.kind === 'GATE') return { text: 'Gate', tone: 'red' };
+    if (slot.kind === 'REVIEW_AB') return { text: 'ทวน A+B', tone: 'pink' };
+    if (slot.kind === 'REVIEW_AC') return { text: 'ทวน A+C', tone: 'accent' };
+    if (slot.kind === 'DEEP_WORK') return { text: 'โจทย์ลึก', tone: 'neutral' };
+    if (slot.kind === 'PHASE4_DRILL') return { text: 'ซ้อม 90+', tone: 'pink' };
+    if (slot.kind === 'TAPER') return { text: 'Taper', tone: 'green' };
+    return null;
+  }
+
+  function buildMonthCalendar(state, year, month, refDateStr) {
+    var todayStr = refDateStr || (state.settings && state.settings.activeDateOverride) || getTodayBkk();
+    var radar = buildReviewRadar(state, todayStr);
+
+    var y = Number(year);
+    var m = Number(month); // 1..12
+    if (!y || !m) {
+      var td = parseDateStr(todayStr);
+      y = td.getUTCFullYear();
+      m = td.getUTCMonth() + 1;
+    }
+
+    var firstDateStr = y + '-' + pad2(m) + '-01';
+    var lastDayDate = new Date(Date.UTC(y, m, 0, 12, 0, 0));
+    var daysInMonth = lastDayDate.getUTCDate();
+    var lastDateStr = y + '-' + pad2(m) + '-' + pad2(daysInMonth);
+
+    // Map milestones by date
+    var milestoneByDate = {};
+    var msList = root.MDCU_MILESTONES || [];
+    for (var mi = 0; mi < msList.length; mi++) {
+      milestoneByDate[msList[mi].date] = msList[mi];
+    }
+
+    // Fast-forward virtualCursor from todayStr up to firstDateStr if viewing a future month
+    var calCursor = {};
+    if (firstDateStr > todayStr) {
+      var gap = Math.min(600, diffDays(todayStr, firstDateStr));
+      for (var g = 0; g < gap; g++) {
+        buildDayPlan(state, addDays(todayStr, g), calCursor, radar);
+      }
+    }
+
+    // Leading empty cells so calendar starts on Monday (Mon=0 .. Sun=6)
+    var firstDow = getDayOfWeek(firstDateStr); // 0=Sun..6=Sat
+    var leadingBlanks = firstDow === 0 ? 6 : (firstDow - 1);
+
+    var cells = [];
+    for (var b = 0; b < leadingBlanks; b++) {
+      cells.push({ isBlank: true });
+    }
+
+    var stats = { activeDays: 0, restDays: 0, pausedDays: 0 };
+    var daysByDate = {};
+
+    for (var d = 1; d <= daysInMonth; d++) {
+      var dStr = y + '-' + pad2(m) + '-' + pad2(d);
+      var msHit = milestoneByDate[dStr] || null;
+      var dow = getDayOfWeek(dStr);
+
+      if (dStr < todayStr) {
+        var pastRest = is25thRestDay(dStr);
+        var pastMvd = isMvdDay(state, dStr);
+        var pastPause = getActivePauseForDate(state, dStr);
+        var pastCell = {
+          isBlank: false,
+          date: dStr,
+          dayNum: d,
+          dow: dow,
+          isPast: true,
+          isToday: false,
+          mode: pastRest ? 'REST_25TH' : (pastPause ? 'PAUSED' : (pastMvd ? 'MVD' : 'PAST')),
+          milestone: msHit,
+          chips: pastRest ? [{ text: 'พัก 100%', tone: 'green' }] : (msHit ? [{ text: msHit.title.slice(0, 12), tone: 'red' }] : [{ text: 'ผ่านแล้ว', tone: 'neutral' }]),
+          plan: {
+            date: dStr,
+            thaiDate: formatThaiDate(dStr, true),
+            shortDate: formatThaiDate(dStr, false),
+            mode: pastRest ? 'REST_25TH' : 'PAST',
+            badge: pastRest ? '🌿 วันพักผ่อน 100% (วันที่ 25)' : '✓ วันที่ผ่านมาแล้ว',
+            wakeSleep: 'คิวปัจจุบันคำนวณต่อจาก EP ล่าสุดของคุณตั้งแต่วันนี้เป็นต้นไป',
+            slots: msHit ? [{ kind: 'EXAM', time: 'หมุดหมาย', tag: 'Milestone', title: msHit.title, detail: msHit.target }] : []
+          }
+        };
+        cells.push(pastCell);
+        daysByDate[dStr] = pastCell;
+      } else {
+        var plan = buildDayPlan(state, dStr, calCursor, radar);
+        if (plan.mode === 'REST_25TH') stats.restDays++;
+        else if (plan.mode === 'PAUSED') stats.pausedDays++;
+        else stats.activeDays++;
+
+        var chips = [];
+        if (msHit) {
+          chips.push({ text: '🎯 ' + msHit.title.replace(/^G\d:\s*/, '').slice(0, 11), tone: 'red' });
+        }
+        for (var si = 0; si < plan.slots.length; si++) {
+          if (chips.length >= 3) break;
+          if (plan.slots[si].kind === 'BUFFER') continue;
+          var ch = makeSlotChip(plan.slots[si]);
+          if (ch) chips.push(ch);
+        }
+
+        var liveCell = {
+          isBlank: false,
+          date: dStr,
+          dayNum: d,
+          dow: dow,
+          isPast: false,
+          isToday: (dStr === todayStr),
+          is24th: (d === 24),
+          isSunday: (dow === 0),
+          mode: plan.mode,
+          milestone: msHit,
+          chips: chips,
+          plan: plan
+        };
+        cells.push(liveCell);
+        daysByDate[dStr] = liveCell;
+      }
+    }
+
+    // Trailing blanks to complete the final 7-day row
+    while (cells.length % 7 !== 0) {
+      cells.push({ isBlank: true });
+    }
+
+    return {
+      year: y,
+      month: m,
+      thaiMonthYear: TH_MONTHS_FULL[m - 1] + ' ' + (y + 543),
+      firstDateStr: firstDateStr,
+      lastDateStr: lastDateStr,
+      cells: cells,
+      daysByDate: daysByDate,
+      stats: stats
+    };
+  }
+
   function mergeRemoteWithPendingQueue(remoteState, pendingQueue) {
     var merged = JSON.parse(JSON.stringify(remoteState));
     var applied = 0;
@@ -1216,6 +1395,7 @@
     canModifyCourseEp: canModifyCourseEp,
     applyPosnBranchConfig: applyPosnBranchConfig,
     buildSchedule: buildSchedule,
+    buildMonthCalendar: buildMonthCalendar,
     buildReviewRadar: buildReviewRadar,
     computePortfolioStats: computePortfolioStats,
     computeGspth: computeGspth,
