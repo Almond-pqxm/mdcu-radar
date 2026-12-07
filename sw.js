@@ -2,7 +2,7 @@
  * MDCU & POSN Study Radar — Offline-First Service Worker
  * Caches static UI shell ONLY (never caches GitHub API calls!)
  * ============================================================================ */
-const CACHE_NAME = 'mdcu-radar-shell-v2';
+const CACHE_NAME = 'mdcu-radar-shell-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
