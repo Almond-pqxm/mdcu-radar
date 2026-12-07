@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="MDCU Radar" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>MDCU &amp; POSN Study Radar — TCAS 2571</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script>
+    /* Prevent Flash of Unstyled Theme (FOUC) on iPad Home Screen launch */
+    (function () {
+      try {
+        var savedTheme = localStorage.getItem('mdcu_theme');
+        if (savedTheme === 'dark' || savedTheme === 'light') {
+          document.documentElement.setAttribute('data-theme', savedTheme);
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <!-- ======================================================================
+       STICKY COMMAND HEADER (iPad Split-View & Desktop Responsive)
+       ====================================================================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <div class="brand-logo" aria-hidden="true">+</div>
+        <div>
+          <h1 class="brand-title">MDCU &amp; POSN Study Radar</h1>
+          <p class="brand-sub" id="hdrTodayLabel">กำลังโหลดตาราง SSOT...</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="sync-pill" id="btnOpenSyncModal" title="ตั้งค่าหรือตรวจสอบสถานะ GitHub Cloud Sync">
+          <span class="sync-dot" id="syncStatusDot"></span>
+          <span id="syncStatusText">โหมดเครื่องนี้ (ตั้งค่า Cloud)</span>
+        </button>
+        <button type="button" class="btn-subtle" id="btnSyncNow" title="ซิงก์ข้อมูลกับ GitHub ทันที">🔄 ซิงก์</button>
+        <button type="button" class="btn-subtle" id="btnToggleTheme" aria-label="สลับโหมดสว่าง/มืด">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ====================================================================
+         TOP KPI & COUNTDOWN STRIP
+         ==================================================================== -->
+    <section class="kpi-strip" id="kpiStrip" aria-label="ตัวชี้วัดหลักและวันนับถอยหลัง"></section>
+
+    <!-- ====================================================================
+         MAIN 1-PAGE WORKSPACE (2-Col on Desktop, 1-Col on iPad 50/50 Split)
+         ==================================================================== -->
+    <div class="main-grid">
+      <!-- ==================== LEFT COLUMN: QUEUE & INVENTORY ==================== -->
+      <div class="col-stack">
+        <!-- ZONE 1: DYNAMIC QUEUE SCHEDULE -->
+        <section class="card" aria-labelledby="secScheduleTitle">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="secScheduleTitle">🗓️ ตารางคิวเรียนอัจฉริยะ (Dynamic Queue)</h2>
+              <p class="card-subtitle">ดึง EP ถัดไปจากความคืบหน้าจริงอัตโนมัติ • วันพักที่ 25 ล็อก 100% • ป่วย/เข้าค่ายไม่สร้างหนี้ทบ</p>
+            </div>
+          </div>
+
+          <div class="segmented" role="tablist" aria-label="มุมมองตารางเรียน">
+            <button type="button" class="active" data-sched-view="today">วันนี้</button>
+            <button type="button" data-sched-view="week">สัปดาห์นี้ (จ.–อา.)</button>
+            <button type="button" data-sched-view="month">รายเดือน (30 วัน)</button>
+          </div>
+
+          <div class="quick-controls-row">
+            <button type="button" class="btn-mvd" id="btnToggleMvd">🩹 วันนี้โหมด MVD (15–20 นาที)</button>
+            <button type="button" class="btn-freeze" id="btnToggleFreeze">⏸️ พักตารางวันนี้ (Camp/สอบ)</button>
+            <button type="button" class="btn-subtle" id="btnOpenPauseModal">⚙️ ช่วงวันเข้าค่าย</button>
+          </div>
+
+          <div class="date-sim-bar">
+            <span>🔍 ดูตารางล่วงหน้า/ย้อนหลัง:</span>
+            <input type="date" id="inputSimDate" aria-label="เลือกวันที่ต้องการดูตาราง" />
+            <button type="button" class="btn-subtle" id="btnResetToday" style="min-height:38px;padding:4px 10px;font-size:13px;">กลับวันนี้</button>
+          </div>
+
+          <div id="scheduleContent"></div>
+        </section>
+
+        <!-- ZONE 3: MASTER COURSE INVENTORY & 19-BOOK UNLOCK QUEUE -->
+        <section class="card" aria-labelledby="secInventoryTitle">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="secInventoryTitle">📚 คลังคอร์ส 4-Phase &amp; หนังสือ 19 เล่ม (SSOT)</h2>
+              <p class="card-subtitle">ล็อกสปีดและลำดับบังคับตามกฎเหล็ก (Tinbio→Essential | Chem L4→UC18→UC19)</p>
+            </div>
+          </div>
+
+          <div class="segmented" style="margin-bottom:12px;">
+            <button type="button" class="active" data-inv-tab="courses">คอร์สเรียนทั้งหมด (23)</button>
+            <button type="button" data-inv-tab="books">คลังหนังสือเสริม (19 เล่ม)</button>
+          </div>
+
+          <div id="inventoryCoursesPane">
+            <div class="phase-mini-grid" id="subjectPhaseGrid"></div>
+
+            <div class="chip-row" id="courseGroupChips"></div>
+
+            <div id="posnGatesBox"></div>
+
+            <div class="course-list" id="courseListContainer"></div>
+          </div>
+
+          <div id="inventoryBooksPane" style="display:none;">
+            <div class="chip-row" id="bookTierChips"></div>
+            <div class="course-list" id="bookListContainer"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- ==================== RIGHT COLUMN: REVIEW RADAR & SCORES ==================== -->
+      <div class="col-stack">
+        <!-- ZONE 2: TOPIC MASTERY RADAR (REPLACES GOODNOTES TOC COLORING) -->
+        <section class="card" aria-labelledby="secRadarTitle">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="secRadarTitle">🎯 เรดาร์แต้มสีบทเรียน &amp; คิวทวนอัตโนมัติ</h2>
+              <p class="card-subtitle">แต้มสีหลังสุ่มเช็กท้ายบท 5 ข้อ (ไม่ต้องระบายซ้ำใน GoodNotes — จดแค่ Error Log ในสมุดพอ!)</p>
+            </div>
+            <div id="topicSummaryBadges"></div>
+          </div>
+
+          <div class="radar-queues" id="radarQueuesContainer"></div>
+
+          <div class="chip-row" id="topicFilterChips"></div>
+
+          <div class="topic-list" id="topicListContainer"></div>
+        </section>
+
+        <!-- ZONE 4: DUAL SCORE CALCULATOR & EXAM LOG -->
+        <section class="card" aria-labelledby="secScoreTitle">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="secScoreTitle">🩺 คำนวณคะแนน กสพท. &amp; โควตา มข. NETSAT</h2>
+              <p class="card-subtitle">เช็ก Safe Zone (82.97% MDCU | 72.20% มข.) พร้อมตัวตรวจเกณฑ์ขั้นต่ำ 30%</p>
+            </div>
+          </div>
+
+          <div class="segmented" style="margin-bottom:12px;">
+            <button type="button" class="active" data-score-tab="gspth">กสพท. (MDCU 82.97%)</button>
+            <button type="button" data-score-tab="netsat">NETSAT มข. (72.20%)</button>
+            <button type="button" data-score-tab="history">ประวัติผลสอบ</button>
+          </div>
+
+          <div id="scoreGspthPane"></div>
+          <div id="scoreNetsatPane" style="display:none;"></div>
+          <div id="scoreHistoryPane" style="display:none;"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- ======================================================================
+       MODAL 1: GITHUB CLOUD SYNC & BACKUP (iCloud Keychain Compatible Form)
+       ====================================================================== -->
+  <div class="modal-backdrop" id="syncModal" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+    <div class="modal-panel">
+      <div class="card-header">
+        <h3 class="card-title" id="syncModalTitle">☁️ ตั้งค่า 3-Way Cloud Sync (iPad ↔ GitHub ↔ AI)</h3>
+        <button type="button" class="btn-subtle" id="btnCloseSyncModal" style="min-height:40px;">✕ ปิด</button>
+      </div>
+      <p style="font-size:13px;color:var(--text-secondary);margin-top:0;">
+        ใช้ <strong>Private GitHub Repository</strong> เก็บไฟล์ <code>mdcu_state.json</code> แบบล็อก <code>sha</code> ป้องกันข้อมูลทับกัน (Safari บน iPad สามารถบันทึกรหัส PAT ลง iCloud Keychain ได้ทันที)
+      </p>
+
+      <form id="syncConfigForm" autocomplete="on">
+        <div class="score-grid" style="grid-template-columns:1fr 1fr;">
+          <div class="field">
+            <label for="ghOwner">GitHub Username</label>
+            <input type="text" id="ghOwner" name="username" autocomplete="username" value="Almond-pqxm" placeholder="Almond-pqxm" />
+          </div>
+          <div class="field">
+            <label for="ghRepo">ชื่อ Private Repo เก็บข้อมูล</label>
+            <input type="text" id="ghRepo" name="repo" placeholder="mdcu-private-state" value="mdcu-private-state" />
+          </div>
+          <div class="field">
+            <label for="ghPath">ชื่อไฟล์ JSON ใน Repo</label>
+            <input type="text" id="ghPath" name="filepath" value="mdcu_state.json" />
+          </div>
+          <div class="field">
+            <label for="ghDevice">ชื่ออุปกรณ์นี้</label>
+            <input type="text" id="ghDevice" name="device" placeholder="iPad Air / Notebook" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:12px;">
+          <label for="ghToken">Fine-grained Personal Access Token (เฉพาะสิทธิ์ Contents: Read &amp; Write)</label>
+          <input type="password" id="ghToken" name="password" autocomplete="current-password" placeholder="github_pat_..." />
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button type="submit" class="btn-primary" style="flex:1;">💾 บันทึก &amp; ซิงก์ทันที</button>
+          <button type="button" class="btn-subtle" id="btnForcePull">⬇️ ดึงจาก Cloud</button>
+          <button type="button" class="btn-subtle" id="btnForcePush">⬆️ ส่งขึ้น Cloud</button>
+        </div>
+      </form>
+
+      <hr style="border:none;border-top:1px solid var(--border-color);margin:16px 0;" />
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;">
+        <button type="button" class="btn-subtle" id="btnExportJson">📦 ดาวน์โหลด Backup (.json)</button>
+        <label class="btn-subtle" style="display:inline-flex;align-items:center;padding:8px 14px;border-radius:8px;border:1px solid var(--border-color);cursor:pointer;min-height:44px;font-weight:600;">
+          📂 นำเข้าไฟล์ (.json)
+          <input type="file" id="inputImportJson" accept=".json,application/json" style="display:none;" />
+        </label>
+        <button type="button" class="btn-subtle" id="btnResetFactory" style="color:var(--status-red);">↺ รีเซ็ตค่า SSOT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 2: MULTI-DAY CAMP / EXAM PAUSE WINDOWS
+       ====================================================================== -->
+  <div class="modal-backdrop" id="pauseModal" role="dialog" aria-modal="true" aria-labelledby="pauseModalTitle">
+    <div class="modal-panel">
+      <div class="card-header">
+        <h3 class="card-title" id="pauseModalTitle">⏸️ จัดการช่วงวันแช่แข็งตาราง (Camp / สอบ รร. / EYPT)</h3>
+        <button type="button" class="btn-subtle" id="btnClosePauseModal" style="min-height:40px;">✕ ปิด</button>
+      </div>
+      <p style="font-size:13px;color:var(--text-secondary);margin-top:0;">
+        ช่วงวันที่เปิดใช้งานจะ <strong>แช่แข็งคิวคอร์ส MDCU โดยไม่สร้างหนี้คลิปค้าง</strong> และตัดออกจากตัวหารความเร็วรายวันอัตโนมัติ
+      </p>
+      <div id="pauseListContainer" style="margin-bottom:12px;"></div>
+      <div class="score-grid" style="grid-template-columns:1fr 1fr;">
+        <div class="field" style="grid-column:span 2;">
+          <label for="newPauseLabel">ชื่อภารกิจ (เช่น แข่ง EYPT / สอบปลายภาค)</label>
+          <input type="text" id="newPauseLabel" placeholder="เช่น แข่งขัน EYPT ระดับชาติ" />
+        </div>
+        <div class="field">
+          <label for="newPauseStart">วันเริ่มต้น</label>
+          <input type="date" id="newPauseStart" />
+        </div>
+        <div class="field">
+          <label for="newPauseEnd">วันสิ้นสุด</label>
+          <input type="date" id="newPauseEnd" />
+        </div>
+      </div>
+      <button type="button" class="btn-primary" id="btnAddPauseWindow" style="width:100%;">+ เพิ่มช่วงวันแช่แข็งตาราง</button>
+    </div>
+  </div>
+
+  <div class="toast" id="appToast" role="status" aria-live="polite"></div>
+
+  <script src="./js/seed.js"></script>
+  <script src="./js/engine.js"></script>
+  <script src="./js/sync.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
