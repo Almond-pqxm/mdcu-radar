@@ -207,10 +207,22 @@
    * 4. DYNAMIC QUEUE SCHEDULE GENERATOR (Today / Week Mon-Sun / Month)
    *    Zero rigid EP-date binding: uses virtualCursor[courseId] from live doneEp!
    * -------------------------------------------------------------------------- */
-  function pickFirstIncomplete(state, cursor, courseIds, ignoreLockForProjection) {
+  var COURSE_NOT_BEFORE = {
+    posn_lab_mocks: '2027-02-01',
+    tpat1_course: '2027-05-01',
+    eng_ielts: '2027-06-01',
+    thai_social: '2027-08-01',
+    eng_tgat1: '2027-08-01',
+    eng_alevel: '2027-08-01',
+    phy_ap26: '2027-11-01',
+    bio_mockup: '2027-11-01'
+  };
+
+  function pickFirstIncomplete(state, cursor, courseIds, ignoreLockForProjection, dateStr) {
     for (var i = 0; i < courseIds.length; i++) {
       var c = findCourse(state, courseIds[i]);
       if (!c) continue;
+      if (dateStr && COURSE_NOT_BEFORE[c.id] && dateStr < COURSE_NOT_BEFORE[c.id]) continue;
       var projectedDone = c.done + (cursor[c.id] || 0);
       if (projectedDone >= c.total) continue;
 
@@ -227,13 +239,31 @@
     return null;
   }
 
-  function consumeSlot(state, cursor, courseIds, timeLabel, blockTag, fallbackTask) {
-    var c = pickFirstIncomplete(state, cursor, courseIds, false);
+  function consumeSlot(state, cursor, courseIds, timeLabel, blockTag, fallbackTask, blockHours, dateStr) {
+    var c = pickFirstIncomplete(state, cursor, courseIds, false, dateStr);
     if (!c) {
       return fallbackTask || null;
     }
-    var nextNum = c.done + (cursor[c.id] || 0) + 1;
-    cursor[c.id] = (cursor[c.id] || 0) + 1;
+    var alreadyProjected = cursor[c.id] || 0;
+    var remUnits = c.total - (c.done + alreadyProjected);
+    var bHrs = Number(blockHours) || 2.8;
+    var unitH = Number(c.hoursPerUnit) || 2.5;
+    var qty = 1;
+
+    // Short-clip / lecture courses consume multiple units proportionally within a multi-hour block
+    if (c.group !== 'สอวน.' && c.id !== 'bio_mockup' && unitH < 1.6) {
+      var fit = Math.floor((bHrs + 0.25) / unitH);
+      qty = Math.max(1, Math.min(remUnits, fit));
+    }
+
+    var nextNum = c.done + alreadyProjected + 1;
+    var endNum = nextNum + qty - 1;
+    cursor[c.id] = alreadyProjected + qty;
+
+    var rangeLabel = qty > 1
+      ? (c.unit + 'ที่ ' + nextNum + '–' + endNum + ' / ' + c.total + ' (' + qty + ' ' + c.unit + ')')
+      : (c.unit + 'ที่ ' + nextNum + ' / ' + c.total);
+
     return {
       kind: 'COURSE',
       time: timeLabel,
@@ -243,10 +273,12 @@
       group: c.group,
       speed: c.speed,
       epNumber: nextNum,
+      epEnd: endNum,
+      qty: qty,
       total: c.total,
       unit: c.unit,
-      title: c.name + ' — ' + c.unit + 'ที่ ' + nextNum + ' / ' + c.total,
-      canQuickTick: (cursor[c.id] === 1 && getCourseLockInfo(state, c).locked === false)
+      title: c.name + ' — ' + rangeLabel,
+      canQuickTick: (alreadyProjected === 0 && getCourseLockInfo(state, c).locked === false)
     };
   }
 
@@ -254,6 +286,7 @@
     if (dateStr <= '2027-02-26') return 'ERA1_POSN_SPRINT';
     if (dateStr <= '2027-03-21') return 'ERA2_POSN_CAMP2';
     if (dateStr <= '2027-05-15') return 'ERA3_SUMMER_PUSH';
+    if (dateStr >= '2027-10-01' && dateStr <= '2027-10-24') return 'ERA4B_OCT_BREAK';
     if (dateStr <= '2027-10-31') return 'ERA4_M6_TERM1';
     if (dateStr <= '2028-02-29') return 'ERA5_PHASE4_ADVANCE';
     return 'ERA6_FINAL_TAPER';
@@ -361,7 +394,7 @@
 
     if (dateStr === '2026-12-21') {
       var slotsGate = [];
-      var engG = consumeSlot(state, cursor, ['eng_main'], '19:10–19:45', 'ภาษา (หัวค่ำ)');
+      var engG = consumeSlot(state, cursor, ['eng_main'], '19:10–19:45', 'ภาษา (หัวค่ำ)', null, 0.6, dateStr);
       if (engG) slotsGate.push(engG);
       slotsGate.push({
         kind: 'GATE',
@@ -429,29 +462,40 @@
           title: '🔬 POSN Deep Work: โจทย์ Topic 1 Approximation & Perturbation (5 ข้อ ปิดชีต)',
           detail: 'Taylor expansion & Linearization รอบจุดสมดุล + เช็ก Limiting Cases'
         });
-        var holidayPosn = consumeSlot(state, cursor, posnTheoryChain, '19:15–21:45', 'POSN Video @1.0x');
+        var holidayPosn = consumeSlot(state, cursor, posnTheoryChain, '19:15–21:45', 'POSN Video @1.0x', null, 2.5, dateStr);
         if (holidayPosn) slots.push(holidayPosn);
-        var holidayEng = consumeSlot(state, cursor, ['eng_main'], '18:20–19:00', 'ภาษา (หัวค่ำ)');
+        var holidayEng = consumeSlot(state, cursor, ['eng_main'], '18:20–19:00', 'ภาษา (หัวค่ำ)', null, 0.6, dateStr);
         if (holidayEng) slots.unshift(holidayEng);
       } else if (dow >= 1 && dow <= 3) {
         // Mon - Wed
-        var engMW = consumeSlot(state, cursor, ['eng_main'], '19:10–19:45', 'ภาษา (หัวค่ำ)');
+        var engMW = consumeSlot(state, cursor, ['eng_main'], '19:10–19:45', 'ภาษา (หัวค่ำ)', null, 0.6, dateStr);
         if (engMW) slots.push(engMW);
         var posnMW = consumeSlot(
           state,
           cursor,
-          inFebProtected ? ['posn_lab_mocks'] : posnTheoryChain.concat(['posn_lab_mocks']),
+          inFebProtected ? ['posn_lab_mocks'] : posnTheoryChain,
           '20:00–22:30',
           inFebProtected ? 'Protected Zone' : 'POSN @1.0x',
-          { kind: 'DEEP_WORK', time: '20:00–22:30', tag: 'POSN Mastery', title: 'ทบทวนโจทย์เชิงสัญลักษณ์ POSN & พิสูจน์สมการหลัก' }
+          { kind: 'DEEP_WORK', time: '20:00–22:30', tag: inFebProtected ? 'Post-Mortem' : 'EYPT / POSN Buffer', title: inFebProtected ? 'ผ่าแผลข้อสอบ Mock & ซ่อมจุดอ่อนรายบท' : 'ทบทวนสมการหลักครบ 9 หมวด & Buffer แข่ง EYPT' },
+          2.5,
+          dateStr
         );
         if (posnMW) slots.push(posnMW);
       } else if (dow === 4) {
         // Thu
-        var engThu = consumeSlot(state, cursor, ['eng_main'], '18:30–19:05', 'ภาษา (หัวค่ำ)');
+        var engThu = consumeSlot(state, cursor, ['eng_main'], '18:30–19:05', 'ภาษา (หัวค่ำ)', null, 0.6, dateStr);
         if (engThu) slots.push(engThu);
         if (inFebProtected) {
-          var labThu = consumeSlot(state, cursor, ['posn_lab_mocks'], '19:15–22:15', 'Lab Math / Mock');
+          var labThu = consumeSlot(
+            state,
+            cursor,
+            ['posn_lab_mocks'],
+            '19:15–22:15',
+            'Lab Math / Mock',
+            { kind: 'DEEP_WORK', time: '19:15–21:30', tag: 'Mock Repair', title: 'ทวนสมการและเช็กมิติ/ลิมิต เตรียมสอบ Mock ถัดไป' },
+            3.0,
+            dateStr
+          );
           if (labThu) slots.push(labThu);
         } else {
           slots.push({
@@ -464,26 +508,28 @@
         }
       } else if (dow === 5) {
         // Fri
-        var engFri = consumeSlot(state, cursor, ['eng_main'], '18:30–19:05', 'ภาษา (หัวค่ำ)');
+        var engFri = consumeSlot(state, cursor, ['eng_main'], '18:30–19:05', 'ภาษา (หัวค่ำ)', null, 0.6, dateStr);
         if (engFri) slots.push(engFri);
-        var chemFri = consumeSlot(state, cursor, ['chem_l4', 'chem_uc18'], '19:15–22:00', 'เคมีประคองค่าย');
+        var chemFri = consumeSlot(state, cursor, ['chem_l4', 'chem_uc18'], '19:15–22:00', 'เคมีประคองค่าย', null, 2.75, dateStr);
         if (chemFri) slots.push(chemFri);
       } else if (dow === 6) {
         // Sat (09:00-12:00 + 13:30-16:30 + 19:30-21:30 light)
         var satMorn = consumeSlot(
           state,
           cursor,
-          inFebProtected ? ['posn_lab_mocks'] : posnTheoryChain.concat(['posn_lab_mocks']),
+          inFebProtected ? ['posn_lab_mocks'] : posnTheoryChain,
           '09:00–12:00',
-          'เสาร์กะเช้า (3h)',
-          { kind: 'DEEP_WORK', time: '09:00–12:00', tag: 'เสาร์กะเช้า (3h)', title: 'ซ้อมโจทย์โอลิมปิกจับเวลาจริงรอบเช้า 09:00 น.' }
+          inFebProtected ? 'เสาร์เช้า (Timed Mock)' : 'เสาร์กะเช้า (3h)',
+          { kind: 'DEEP_WORK', time: '09:00–12:00', tag: 'เสาร์กะเช้า (3h)', title: 'ซ้อมโจทย์โอลิมปิกจับเวลาจริงรอบเช้า 09:00 น.' },
+          3.0,
+          dateStr
         );
         if (satMorn) slots.push(satMorn);
 
-        var satAft = consumeSlot(state, cursor, ['bio_tinbio', 'bio_essential'], '13:30–16:30', 'เสาร์กะบ่าย (3h)');
+        var satAft = consumeSlot(state, cursor, ['bio_tinbio', 'bio_essential'], '13:30–16:30', 'เสาร์กะบ่าย (3h)', null, 3.0, dateStr);
         if (satAft) slots.push(satAft);
 
-        var satEve = consumeSlot(state, cursor, ['eng_main'], '19:30–20:15', 'เสาร์ค่ำเบาๆ');
+        var satEve = consumeSlot(state, cursor, ['eng_main'], '19:30–20:15', 'เสาร์ค่ำเบาๆ', null, 0.6, dateStr);
         if (satEve) slots.push(satEve);
         slots.push({
           kind: 'BUFFER',
@@ -494,23 +540,18 @@
         });
       } else if (dow === 0) {
         // Sun (09:00-12:00 + 13:30-16:30 + 19:30-21:30 Review)
-        if (inFebProtected) {
-          var sunMock = consumeSlot(state, cursor, ['posn_lab_mocks'], '09:00–12:00', 'อาทิตย์กะเช้า (Mock)');
-          if (sunMock) slots.push(sunMock);
-        } else {
-          slots.push({
-            kind: 'DEEP_WORK',
-            time: '09:00–12:00',
-            tag: 'อาทิตย์กะเช้า (3h)',
-            title: '🔥 POSN Unseen Symbolic Problems (ซ้อมสมองสดรอบเช้า 09:00–12:00)',
-            detail: 'ทำโจทย์ Tier 1 ของหมวดที่เรียนในสัปดาห์นี้แบบปิดชีต 100%'
-          });
-        }
+        slots.push({
+          kind: 'DEEP_WORK',
+          time: '09:00–12:00',
+          tag: inFebProtected ? 'Post-Mortem Mock' : 'อาทิตย์กะเช้า (3h)',
+          title: inFebProtected ? '🔍 Post-Mortem ผ่าแผลข้อสอบ Timed Mock ลงสมุด Error Log 3 สี' : '🔥 POSN Unseen Symbolic Problems (ซ้อมสมองสดรอบเช้า 09:00–12:00)',
+          detail: 'ทำโจทย์ Tier 1 แบบปิดชีต 100% พร้อมเช็ก Dimensional Analysis'
+        });
         slots.push({
           kind: 'DEEP_WORK',
           time: '13:30–16:30',
           tag: 'อาทิตย์กะบ่าย (3h)',
-          title: '🛠️ ผ่าแผลโจทย์ POSN + เก็บตก Lab Math / โจทย์คงค้างประจำสัปดาห์',
+          title: '🛠️ ซ่อมโจทย์จุดที่พลาด + เก็บตกโจทย์คงค้างประจำสัปดาห์',
           detail: 'พักเย็นยาว 16:30–19:30 น. ออกกำลังกาย/กินข้าว'
         });
         slots.push(buildEveningReviewSlot());
@@ -531,20 +572,43 @@
       };
     }
 
-    /* ---------------- ERA 3: SUMMER BIG PUSH (Mar 22 - May 15, 2570) ---------------- */
-    if (era === 'ERA3_SUMMER_PUSH') {
+    /* ---------------- ERA 3: SUMMER BIG PUSH & ERA 4B: OCT BREAK ---------------- */
+    if (era === 'ERA3_SUMMER_PUSH' || era === 'ERA4B_OCT_BREAK') {
+      var isOct = (era === 'ERA4B_OCT_BREAK');
       if (dow === 0) {
-        var sSun1 = consumeSlot(state, cursor, ['math_tcas', 'math_upskill'], '09:00–12:00', 'กะเช้า (3h)');
-        var sSun2 = consumeSlot(state, cursor, ['tpat1_course', 'bio_tinbio', 'bio_essential'], '13:30–16:30', 'กะบ่าย (3h)');
+        var sSun1 = consumeSlot(
+          state, cursor,
+          isOct ? ['phy_ap25', 'chem_uc18', 'chem_uc19', 'tpat1_course', 'math_upskill'] : ['math_tcas', 'phy_ap39', 'math_upskill'],
+          '09:00–12:00', 'กะเช้า (3h)',
+          { kind: 'PHASE4_DRILL', time: '09:00–12:00', tag: 'Phase 3–4', title: 'ซ้อมข้อสอบจริง A-Level ปี 64–67 รอบเช้า (จับเวลาจริง)' },
+          3.0, dateStr
+        );
+        var sSun2 = consumeSlot(
+          state, cursor,
+          isOct ? ['tpat1_course', 'thai_social', 'eng_alevel', 'eng_tgat1'] : ['bio_tinbio', 'bio_essential', 'chem_l4', 'tpat1_course'],
+          '13:30–16:30', 'กะบ่าย (3h)',
+          { kind: 'PHASE4_DRILL', time: '13:30–16:30', tag: 'Phase 3–4', title: 'ซ้อมข้อสอบจริง A-Level รอบบ่าย + ผ่าแผลลง Error Log' },
+          3.0, dateStr
+        );
         if (sSun1) slots.push(sSun1);
         if (sSun2) slots.push(sSun2);
         slots.push(buildEveningReviewSlot());
       } else {
-        var mornChain = (dow % 2 === 1) ? ['math_tcas', 'phy_ap39'] : ['phy_ap39', 'math_tcas'];
-        var aftChain = (dow % 2 === 1) ? ['bio_tinbio', 'bio_essential', 'chem_l4'] : ['chem_l4', 'chem_uc18', 'bio_tinbio', 'bio_essential'];
-        var mSlot = consumeSlot(state, cursor, mornChain, '09:00–12:00', 'กะเช้า (คำนวณ)');
-        var aSlot = consumeSlot(state, cursor, aftChain, '13:30–16:30', 'กะบ่าย (วิทย์)');
-        var eSlot = consumeSlot(state, cursor, ['eng_main', 'eng_ielts'], '19:30–21:00', 'กะค่ำ (ภาษา)');
+        var mornChain = isOct
+          ? ((dow % 2 === 1) ? ['phy_ap25', 'chem_uc18', 'chem_uc19', 'math_upskill', 'tpat1_course'] : ['chem_uc18', 'chem_uc19', 'phy_ap25', 'tpat1_course'])
+          : ((dow % 2 === 1) ? ['math_tcas', 'phy_ap39'] : ['phy_ap39', 'math_tcas']);
+        var aftChain = isOct
+          ? ((dow % 2 === 1) ? ['tpat1_course', 'thai_social', 'eng_tgat1', 'eng_alevel'] : ['thai_social', 'eng_alevel', 'eng_tgat1', 'tpat1_course'])
+          : ((dow % 2 === 1) ? ['bio_tinbio', 'bio_essential', 'chem_l4', 'chem_uc18'] : ['chem_l4', 'chem_uc18', 'bio_tinbio', 'bio_essential']);
+        var eveChain = isOct
+          ? ['thai_social', 'eng_tgat1', 'eng_alevel']
+          : ['eng_main', 'eng_ielts'];
+
+        var mSlot = consumeSlot(state, cursor, mornChain, '09:00–12:00', 'กะเช้า (3h)',
+          { kind: 'PHASE4_DRILL', time: '09:00–12:00', tag: 'Phase 3–4', title: 'ประเดิมข้อสอบจริง A-Level ปี 64–67 รอบเช้า (จับเวลา + 2B)' }, 3.0, dateStr);
+        var aSlot = consumeSlot(state, cursor, aftChain, '13:30–16:30', 'กะบ่าย (3h)',
+          { kind: 'PHASE4_DRILL', time: '13:30–16:30', tag: 'Phase 3–4', title: 'ประเดิมข้อสอบจริง A-Level ปี 64–67 รอบบ่าย' }, 3.0, dateStr);
+        var eSlot = consumeSlot(state, cursor, eveChain, '19:30–21:30', 'กะค่ำ (ภาษา/จำ)', null, 2.0, dateStr);
         if (mSlot) slots.push(mSlot);
         if (aSlot) slots.push(aSlot);
         if (eSlot) slots.push(eSlot);
@@ -555,7 +619,7 @@
         thaiDate: formatThaiDate(dateStr, true),
         shortDate: formatThaiDate(dateStr, false),
         mode: 'ACTIVE',
-        badge: '☀️ Summer Big Push (ปิดเทอมใหญ่ขึ้น ม.6)',
+        badge: isOct ? '🍂 ปิดเทอมตุลาคม ม.6 (เร่งปิดคอร์สสู่ Phase 3–4)' : '☀️ Summer Big Push (ปิดเทอมใหญ่ขึ้น ม.6)',
         wakeSleep: 'ตื่น 07:30 • เช้า 09:00 + บ่าย 13:30 • นอน 22:30',
         slots: slots
       };
@@ -584,21 +648,25 @@
 
     var afterAug1 = (dateStr >= '2027-08-01');
     var earlyLangChain = afterAug1
-      ? ((dow % 2 === 1) ? ['thai_social', 'eng_tgat1', 'eng_alevel'] : ['eng_tgat1', 'eng_alevel', 'thai_social'])
+      ? ((dow % 2 === 1) ? ['thai_social', 'eng_tgat1', 'eng_alevel', 'eng_main'] : ['eng_tgat1', 'eng_alevel', 'thai_social', 'eng_main'])
       : ['eng_main', 'eng_ielts'];
 
+    // Catch-up fallback chains (ensures 100% of courses finish on schedule before full Phase 4!)
+    var catchUpNonCalc = ['bio_tinbio', 'bio_essential', 'tpat1_course', 'thai_social', 'eng_tgat1', 'eng_alevel', 'eng_ielts', 'eng_main'];
+    var catchUpAll = ['phy_ap39', 'chem_l4', 'math_tcas', 'bio_tinbio', 'bio_essential', 'chem_uc18', 'phy_ap25', 'math_upskill', 'chem_uc19', 'tpat1_course', 'phy_ap26', 'thai_social', 'eng_tgat1', 'eng_alevel', 'eng_ielts'];
+
     if (!isWeekend) {
-      // M.6 Mon-Fri: Home at 17:30 every day! Early slot 18:20-19:15 + Main 19:30-22:30 (Max 1 heavy calc/day)
-      var earlyM6 = consumeSlot(state, cursor, earlyLangChain, '18:20–19:15', 'หัวค่ำ (55m)');
+      // M.6 Mon-Fri: Home at 17:30 every day! Early slot 18:15-19:20 + Main 19:30-22:30 (Max 1 heavy calc/day)
+      var earlyM6 = consumeSlot(state, cursor, earlyLangChain, '18:15–19:20', 'หัวค่ำ (65m)', null, 1.2, dateStr);
       if (earlyM6) slots.push(earlyM6);
 
       var mainChainByDow = {
-        1: ['math_tcas', 'math_upskill'],
-        2: ['phy_ap39', 'phy_ap25', 'phy_ap26'],
-        3: ['math_tcas', 'math_upskill', 'tpat1_course'],
-        4: ['bio_essential', 'chem_uc18', 'chem_uc19'],
-        5: ['chem_uc18', 'chem_uc19', 'bio_essential']
-      }[dow] || ['math_tcas'];
+        1: ['math_tcas', 'math_upskill'].concat(catchUpAll),
+        2: ['phy_ap39', 'phy_ap25', 'phy_ap26'].concat(catchUpAll),
+        3: ['math_tcas', 'math_upskill', 'phy_ap39', 'phy_ap25', 'tpat1_course'].concat(catchUpAll),
+        4: ['bio_tinbio', 'bio_essential', 'chem_l4', 'chem_uc18', 'chem_uc19'].concat(catchUpNonCalc).concat(catchUpAll),
+        5: ['chem_l4', 'chem_uc18', 'chem_uc19', 'bio_essential'].concat(catchUpAll)
+      }[dow] || catchUpAll;
 
       var mainM6 = consumeSlot(
         state,
@@ -615,7 +683,9 @@
             : (dow === 2
               ? '⚡ ซ้อมจับเวลาฟิสิกส์ A-Level (75 นาที + ฝน 2B) + ผ่าแผลลง Error Log'
               : '🧪 ซ้อมจับเวลาเคมี/ชีวะ A-Level (75 นาที + เล่ม #14 Bio Mock-up)')
-        }
+        },
+        3.0,
+        dateStr
       );
       if (mainM6) slots.push(mainM6);
       if (is24thNight) slots.push(buildEveningReviewSlot());
@@ -624,18 +694,22 @@
       var satM6Morn = consumeSlot(
         state,
         cursor,
-        ['math_tcas', 'math_upskill', 'phy_ap25', 'phy_ap26'],
+        ['phy_ap39', 'math_tcas', 'math_upskill', 'phy_ap25', 'phy_ap26'].concat(catchUpAll),
         '09:00–12:00',
         'เสาร์กะเช้า (3h)',
-        { kind: 'PHASE4_DRILL', time: '09:00–12:00', tag: 'Phase 4 Sim (2B)', title: '🎯 ซ้อม Full Paper รอบเช้า (คณิต 1 / ฟิสิกส์ บีบเวลา 75 นาที + ฝน 2B) & เล่ม #7/#19/#17' }
+        { kind: 'PHASE4_DRILL', time: '09:00–12:00', tag: 'Phase 4 Sim (2B)', title: '🎯 ซ้อม Full Paper รอบเช้า (คณิต 1 / ฟิสิกส์ บีบเวลา 75 นาที + ฝน 2B) & เล่ม #7/#19/#17' },
+        3.0,
+        dateStr
       );
       var satM6Aft = consumeSlot(
         state,
         cursor,
-        ['chem_uc18', 'chem_uc19', 'tpat1_course'],
+        ['chem_l4', 'chem_uc18', 'chem_uc19', 'tpat1_course', 'bio_essential'].concat(catchUpNonCalc),
         '13:30–16:30',
         'เสาร์กะบ่าย (3h)',
-        { kind: 'PHASE4_DRILL', time: '13:30–16:30', tag: 'Phase 4 Sim (2B)', title: '🎯 ซ้อม Full Paper รอบบ่าย (เคมี / อังกฤษ A-Level บีบเวลา 75 นาที + ฝน 2B)' }
+        { kind: 'PHASE4_DRILL', time: '13:30–16:30', tag: 'Phase 4 Sim (2B)', title: '🎯 ซ้อม Full Paper รอบบ่าย (เคมี / อังกฤษ A-Level บีบเวลา 75 นาที + ฝน 2B)' },
+        3.0,
+        dateStr
       );
       if (satM6Morn) slots.push(satM6Morn);
       if (satM6Aft) slots.push(satM6Aft);
@@ -643,10 +717,12 @@
       var satM6Eve = consumeSlot(
         state,
         cursor,
-        ['thai_social', 'eng_tgat1', 'eng_alevel', 'eng_main'],
-        '19:30–21:00',
+        ['thai_social', 'eng_tgat1', 'eng_alevel', 'eng_main', 'eng_ielts'],
+        '19:30–21:30',
         'เสาร์ค่ำเบาๆ',
-        { kind: 'BUFFER', time: '19:30–21:30', tag: 'Light / Homework', title: 'ทวนศัพท์เล่ม #3 Vocab + เคลียร์การบ้านโรงเรียนเบาๆ' }
+        { kind: 'BUFFER', time: '19:30–21:30', tag: 'Light / Homework', title: 'ทวนศัพท์เล่ม #3 Vocab + เคลียร์การบ้านโรงเรียนเบาๆ' },
+        2.0,
+        dateStr
       );
       if (satM6Eve) slots.push(satM6Eve);
       if (is24thNight) slots.push(buildEveningReviewSlot());
@@ -655,18 +731,22 @@
       var sunM6Morn = consumeSlot(
         state,
         cursor,
-        ['tpat1_course', 'phy_ap25', 'phy_ap26'],
+        ['tpat1_course', 'phy_ap39', 'phy_ap25', 'phy_ap26'].concat(catchUpAll),
         '09:00–12:00',
         'อาทิตย์กะเช้า (3h)',
-        { kind: 'PHASE4_DRILL', time: '09:00–12:00', tag: 'TPAT1 / A-Level Sim', title: '🩺 ซ้อมจับเวลาจริง TPAT1 3 พาร์ต / ข้อสอบจริง A-Level รอบเช้า' }
+        { kind: 'PHASE4_DRILL', time: '09:00–12:00', tag: 'TPAT1 / A-Level Sim', title: '🩺 ซ้อมจับเวลาจริง TPAT1 3 พาร์ต / ข้อสอบจริง A-Level รอบเช้า' },
+        3.0,
+        dateStr
       );
       var sunM6Aft = consumeSlot(
         state,
         cursor,
-        era === 'ERA5_PHASE4_ADVANCE' ? ['bio_mockup', 'bio_essential', 'thai_social'] : ['bio_essential', 'tpat1_course', 'bio_mockup'],
+        era === 'ERA5_PHASE4_ADVANCE' ? ['bio_mockup', 'bio_essential', 'thai_social', 'eng_alevel'] : ['bio_essential', 'tpat1_course', 'eng_ielts'].concat(catchUpNonCalc),
         '13:30–16:30',
         'อาทิตย์กะบ่าย (3h)',
-        { kind: 'PHASE4_DRILL', time: '13:30–16:30', tag: 'Bio Phase 4', title: '🧬 ซ้อมจับเวลาชีววิทยา เล่ม #14 Mock-up I–III (75 นาที + ฝน 2B)' }
+        { kind: 'PHASE4_DRILL', time: '13:30–16:30', tag: 'Bio Phase 4', title: '🧬 ซ้อมจับเวลาชีววิทยา เล่ม #14 Mock-up I–III (75 นาที + ฝน 2B)' },
+        3.0,
+        dateStr
       );
       if (sunM6Morn) slots.push(sunM6Morn);
       if (sunM6Aft) slots.push(sunM6Aft);
@@ -684,23 +764,39 @@
     };
   }
 
-  function buildSchedule(state, refDateStr) {
-    var todayStr = refDateStr || (state.settings && state.settings.activeDateOverride) || getTodayBkk();
-    var radar = buildReviewRadar(state, todayStr);
+  function buildSchedule(state, refDateStr, realAnchorStr) {
+    var realToday = realAnchorStr || getTodayBkk();
+    var viewDate = refDateStr || (state.settings && state.settings.activeDateOverride) || realToday;
+    var anchorDate = viewDate < realToday ? viewDate : realToday;
+    var radar = buildReviewRadar(state, viewDate);
 
-    // 1. Today's exact live plan (fresh cursor = 0 so Today ALWAYS starts at doneEp + 1!)
-    var todayCursor = {};
-    var todayPlan = buildDayPlan(state, todayStr, todayCursor, radar);
+    // Fast-forward cursor from realToday -> viewDate when user previews a future date!
+    var baseCursor = {};
+    if (viewDate > anchorDate) {
+      var simGap = Math.min(600, diffDays(anchorDate, viewDate));
+      for (var sg = 0; sg < simGap; sg++) {
+        buildDayPlan(state, addDays(anchorDate, sg), baseCursor, radar);
+      }
+    }
 
-    // 2. Weekly Mon-Sun plan:
-    //    Days before today in the current week show completed/past status;
-    //    Today onwards project forward cleanly from live doneEp + 1!
+    // 1. Viewed Day's exact plan
+    var todayCursor = JSON.parse(JSON.stringify(baseCursor));
+    var todayPlan = buildDayPlan(state, viewDate, todayCursor, radar);
+    var todayStr = viewDate;
+
+    // 2. Weekly Mon-Sun plan around viewDate
     var mondayStr = getMondayOfWeek(todayStr);
     var weekCursor = {};
+    if (mondayStr > anchorDate) {
+      var wGap = Math.min(600, diffDays(anchorDate, mondayStr));
+      for (var wg = 0; wg < wGap; wg++) {
+        buildDayPlan(state, addDays(anchorDate, wg), weekCursor, radar);
+      }
+    }
     var weekDays = [];
     for (var i = 0; i < 7; i++) {
       var dStr = addDays(mondayStr, i);
-      if (dStr < todayStr) {
+      if (dStr < anchorDate) {
         var pastMode = is25thRestDay(dStr) ? 'REST_25TH' : (isMvdDay(state, dStr) ? 'MVD' : 'PAST');
         weekDays.push({
           date: dStr,
@@ -714,14 +810,14 @@
         });
       } else {
         var plan = buildDayPlan(state, dStr, weekCursor, radar);
-        plan.isPast = false;
+        plan.isPast = (dStr < todayStr);
         plan.isToday = (dStr === todayStr);
         weekDays.push(plan);
       }
     }
 
-    // 3. Monthly 30-day forward projection & Milestone Radar
-    var monthCursor = {};
+    // 3. Monthly 30-day forward projection from viewDate
+    var monthCursor = JSON.parse(JSON.stringify(baseCursor));
     var restDaysCount = 0;
     var pausedDaysCount = 0;
     var activeStudyDays = 0;
@@ -1225,7 +1321,8 @@
     if (!slot) return null;
     if (slot.kind === 'COURSE') {
       var shortName = SHORT_COURSE_LABELS[slot.courseId] || slot.group;
-      return { text: shortName + ' #' + slot.epNumber, tone: slot.group === 'สอวน.' ? 'pink' : 'accent' };
+      var numTxt = (slot.qty && slot.qty > 1) ? (slot.epNumber + '–' + slot.epEnd) : String(slot.epNumber);
+      return { text: shortName + ' #' + numTxt, tone: slot.group === 'สอวน.' ? 'pink' : 'accent' };
     }
     if (slot.kind === 'REST') return { text: 'พัก 100%', tone: 'green' };
     if (slot.kind === 'PAUSE') return { text: 'พักค่าย', tone: 'yellow' };
@@ -1240,8 +1337,8 @@
     return null;
   }
 
-  function buildMonthCalendar(state, year, month, refDateStr) {
-    var todayStr = refDateStr || (state.settings && state.settings.activeDateOverride) || getTodayBkk();
+  function buildMonthCalendar(state, year, month, realAnchorStr) {
+    var todayStr = realAnchorStr || getTodayBkk();
     var radar = buildReviewRadar(state, todayStr);
 
     var y = Number(year);
@@ -1357,6 +1454,26 @@
       cells.push({ isBlank: true });
     }
 
+    // Build Month-End Course Snapshot for this viewed month!
+    var monthEndCourses = [];
+    for (var ci = 0; ci < state.courses.length; ci++) {
+      var cObj = state.courses[ci];
+      var addedTotal = calCursor[cObj.id] || 0;
+      var projDone = Math.min(cObj.total, cObj.done + addedTotal);
+      if (projDone > 0 || cObj.group === 'สอวน.') {
+        monthEndCourses.push({
+          courseId: cObj.id,
+          group: cObj.group,
+          name: cObj.name,
+          currentDone: cObj.done,
+          projectedDone: projDone,
+          total: cObj.total,
+          unit: cObj.unit,
+          isCompleted: projDone >= cObj.total
+        });
+      }
+    }
+
     return {
       year: y,
       month: m,
@@ -1365,6 +1482,7 @@
       lastDateStr: lastDateStr,
       cells: cells,
       daysByDate: daysByDate,
+      monthEndCourses: monthEndCourses,
       stats: stats
     };
   }
