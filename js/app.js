@@ -10,6 +10,9 @@
   var appState = null;
   var ui = {
     schedView: 'today',       // 'today' | 'week' | 'month'
+    calYear: null,            // Currently viewed calendar year (e.g. 2026)
+    calMonth: null,           // Currently viewed calendar month 1..12
+    calSelectedDate: null,    // Clicked date inside Monthly Calendar
     invTab: 'courses',        // 'courses' | 'books'
     courseGroupFilter: 'ALL',
     bookTierFilter: 'ALL',
@@ -213,11 +216,86 @@
       return;
     }
 
-    // Monthly 30-day projection + Milestones
+    // Monthly Interactive Calendar Grid + Selected Day Inspector + Projections
+    if (!ui.calYear || !ui.calMonth) {
+      var pParts = activeDate.split('-');
+      ui.calYear = parseInt(pParts[0], 10);
+      ui.calMonth = parseInt(pParts[1], 10);
+    }
+    var cal = E.buildMonthCalendar(appState, ui.calYear, ui.calMonth, activeDate);
+    if (!ui.calSelectedDate || !cal.daysByDate[ui.calSelectedDate]) {
+      ui.calSelectedDate = cal.daysByDate[activeDate] ? activeDate : cal.firstDateStr;
+    }
+
+    var weekdayHdr = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'].map(function (w) {
+      return '<div>' + w + '</div>';
+    }).join('');
+
+    var cellsHtml = cal.cells.map(function (cell) {
+      if (cell.isBlank) return '<div class="cal-blank"></div>';
+      var cls = 'cal-cell';
+      if (cell.isPast) cls += ' past';
+      if (cell.mode === 'REST_25TH') cls += ' rest25';
+      else if (cell.mode === 'PAUSED' || cell.mode === 'MVD') cls += ' paused';
+      else if (cell.mode === 'EXAM_DAY' || cell.milestone) cls += ' exam';
+      if (cell.isToday) cls += ' today';
+      if (cell.date === ui.calSelectedDate) cls += ' selected';
+
+      var icon = '';
+      if (cell.mode === 'REST_25TH') icon = '🌿';
+      else if (cell.milestone || cell.mode === 'EXAM_DAY') icon = '🎯';
+      else if (cell.mode === 'PAUSED') icon = '⏸️';
+      else if (cell.mode === 'MVD') icon = '🩹';
+      else if (cell.is24th) icon = '🧠';
+      else if (cell.isSunday) icon = '⚡';
+
+      var chipsHtml = (cell.chips || []).map(function (ch) {
+        return '<span class="cal-chip ' + esc(ch.tone) + '">' + esc(ch.text) + '</span>';
+      }).join('');
+
+      return [
+        '<button type="button" class="' + cls + '" data-cal-date="' + esc(cell.date) + '">',
+          '<div class="cal-day-top">',
+            '<span class="cal-day-num">' + cell.dayNum + '</span>',
+            '<span>' + icon + '</span>',
+          '</div>',
+          '<div class="cal-chips">' + chipsHtml + '</div>',
+        '</button>'
+      ].join('');
+    }).join('');
+
+    var selCell = cal.daysByDate[ui.calSelectedDate];
+    var selHtml = '';
+    if (selCell && selCell.plan) {
+      var sp = selCell.plan;
+      var sList = (sp.slots && sp.slots.length)
+        ? sp.slots.map(function (s) {
+            var qBtn = (selCell.isToday && s.kind === 'COURSE' && s.canQuickTick)
+              ? '<button type="button" class="btn-primary" style="min-height:38px;padding:4px 10px;font-size:13px;" data-quick-ep="' + esc(s.courseId) + '">✓ จบ +1</button>'
+              : '';
+            return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-color);font-size:13.5px;">' +
+              '<div><span class="badge accent">' + esc(s.time) + '</span> <strong>' + esc(s.title) + '</strong>' +
+              (s.detail ? ('<div style="font-size:12px;color:var(--text-muted);margin-top:2px;">' + esc(s.detail) + '</div>') : '') +
+              '</div>' + qBtn + '</div>';
+          }).join('')
+        : '<div style="font-size:13px;color:var(--text-muted);padding-top:4px;">' + esc(sp.wakeSleep || '') + '</div>';
+
+      selHtml = [
+        '<div class="cal-detail-card">',
+          '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">',
+            '<strong>📌 ' + esc(sp.thaiDate) + (selCell.isToday ? ' (วันนี้)' : '') + '</strong>',
+            '<span class="badge accent">' + esc(sp.badge) + '</span>',
+          '</div>',
+          (selCell.milestone ? '<div style="font-size:13px;font-weight:700;color:var(--status-red);margin-bottom:6px;">🎯 หมุดหมาย: ' + esc(selCell.milestone.title) + ' (' + esc(selCell.milestone.target) + ')</div>' : ''),
+          sList,
+        '</div>'
+      ].join('');
+    }
+
     var ms = sched.monthSummary;
     var projRows = ms.courseProjections.length
       ? ms.courseProjections.map(function (p) {
-          return '<div style="display:flex;justify-content:space-between;font-size:13.5px;padding:6px 0;border-bottom:1px solid var(--border-color);">' +
+          return '<div style="display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px solid var(--border-color);">' +
             '<span><strong>' + esc(p.name) + '</strong></span>' +
             '<span>' + p.currentDone + ' → <strong>' + p.projectedDone + '/' + p.total + '</strong> ' + esc(p.unit) + ' (+' + p.addedUnits + ')</span>' +
           '</div>';
@@ -227,20 +305,34 @@
     var mileRows = ms.milestones.map(function (m) {
       var tagCls = m.daysLeft < 0 ? 'badge green' : (m.daysLeft <= 35 ? 'badge red' : 'badge accent');
       var dTxt = m.daysLeft < 0 ? 'ผ่านแล้ว' : ('อีก ' + m.daysLeft + ' วัน');
-      return '<div style="padding:7px 0;border-bottom:1px solid var(--border-color);font-size:13px;">' +
+      return '<div style="padding:6px 0;border-bottom:1px solid var(--border-color);font-size:12.5px;">' +
         '<div style="display:flex;justify-content:space-between;gap:6px;"><strong>' + esc(m.title) + '</strong><span class="' + tagCls + '">' + dTxt + '</span></div>' +
-        '<div style="color:var(--text-muted);font-size:12px;">' + esc(m.thaiDate) + ' • ' + esc(m.target) + '</div>' +
+        '<div style="color:var(--text-muted);font-size:11.5px;">' + esc(m.thaiDate) + ' • ' + esc(m.target) + '</div>' +
       '</div>';
     }).join('');
 
     box.innerHTML = [
-      '<div class="day-banner">',
-        '<strong>คาดการณ์ 30 วันข้างหน้า (' + esc(E.formatThaiDate(ms.windowStart, false)) + ' – ' + esc(E.formatThaiDate(ms.windowEnd, false)) + ')</strong>',
-        '<span style="font-size:12.5px;">เรียน ' + ms.activeStudyDays + ' วัน • พักวันที่ 25 (' + ms.restDaysCount + ' วัน) • พักค่าย (' + ms.pausedDaysCount + ' วัน)</span>',
+      '<div class="cal-toolbar">',
+        '<div class="cal-nav-group">',
+          '<button type="button" class="btn-subtle" data-cal-nav="-1" aria-label="เดือนก่อนหน้า">◀</button>',
+          '<div class="cal-month-title">' + esc(cal.thaiMonthYear) + '</div>',
+          '<button type="button" class="btn-subtle" data-cal-nav="1" aria-label="เดือนถัดไป">▶</button>',
+        '</div>',
+        '<button type="button" class="btn-subtle" data-cal-today="1" style="font-size:13px;">กลับเดือนปัจจุบัน</button>',
       '</div>',
+      '<div class="cal-legend">',
+        '<span>🌿 วันที่ 25 พัก 100%</span>',
+        '<span>• 🎯 วันสอบ/Gate</span>',
+        '<span>• 🧠 คืน 24 ทวน A+B</span>',
+        '<span>• ⚡ อาทิตย์ทวน A+C</span>',
+        '<span>• แตะช่องวันเพื่อดูตารางเต็ม</span>',
+      '</div>',
+      '<div class="cal-weekdays">' + weekdayHdr + '</div>',
+      '<div class="cal-grid">' + cellsHtml + '</div>',
+      selHtml,
       '<div class="month-grid">',
-        '<div class="radar-box"><h4>📈 เป้าหมาย EP ใน 30 วันถัดไป</h4>' + projRows + '</div>',
-        '<div class="radar-box"><h4>🏁 หมุดหมายสำคัญ (Gates G0–G7)</h4>' + mileRows + '</div>',
+        '<div class="radar-box"><h4>📈 คาดการณ์ EP 30 วันข้างหน้า</h4>' + projRows + '</div>',
+        '<div class="radar-box"><h4>🏁 หมุดหมายสำคัญ (G0–G7)</h4>' + mileRows + '</div>',
       '</div>'
     ].join('');
   }
@@ -824,6 +916,34 @@
       // Schedule view tabs
       if (btn.hasAttribute('data-sched-view')) {
         ui.schedView = btn.getAttribute('data-sched-view');
+        renderScheduleZone(E.buildSchedule(appState, getActiveDate()));
+        return;
+      }
+
+      // Monthly Calendar Navigation & Cell Selection
+      if (btn.hasAttribute('data-cal-nav')) {
+        var step = parseInt(btn.getAttribute('data-cal-nav'), 10);
+        var nm = (ui.calMonth || 12) + step;
+        var ny = ui.calYear || 2026;
+        if (nm < 1) { nm = 12; ny -= 1; }
+        if (nm > 12) { nm = 1; ny += 1; }
+        ui.calYear = ny;
+        ui.calMonth = nm;
+        renderScheduleZone(E.buildSchedule(appState, getActiveDate()));
+        return;
+      }
+
+      if (btn.hasAttribute('data-cal-today')) {
+        var curParts = getActiveDate().split('-');
+        ui.calYear = parseInt(curParts[0], 10);
+        ui.calMonth = parseInt(curParts[1], 10);
+        ui.calSelectedDate = getActiveDate();
+        renderScheduleZone(E.buildSchedule(appState, getActiveDate()));
+        return;
+      }
+
+      if (btn.hasAttribute('data-cal-date')) {
+        ui.calSelectedDate = btn.getAttribute('data-cal-date');
         renderScheduleZone(E.buildSchedule(appState, getActiveDate()));
         return;
       }
