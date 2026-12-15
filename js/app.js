@@ -797,7 +797,7 @@
               '<strong>' + esc(lg.title) + '</strong> ',
               '<span style="font-size:12px;color:var(--text-muted);">(' + esc(lg.date) + ')</span>',
             '</div>',
-            (lg.weightedTotal != null ? '<strong style="font-size:17px;color:var(--accent);">' + Number(lg.weightedTotal).toFixed(2) + '%</strong>' : '<span class="badge yellow">รอผล 15 ธ.ค.</span>'),
+            (lg.weightedTotal != null ? '<strong style="font-size:17px;color:var(--accent);">' + Number(lg.weightedTotal).toFixed(2) + '%</strong>' : (Object.keys(lg.scores || {}).length ? '<span class="badge green">บันทึกผลแล้ว (' + Object.keys(lg.scores).length + ' วิชา)</span>' : '<span class="badge yellow">รอผลสอบ</span>')),
           '</div>',
           (scoreChips ? '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;">' + scoreChips + '</div>' : ''),
           '<div class="course-note" style="margin-top:6px;">' + esc(lg.note || '') + '</div>',
