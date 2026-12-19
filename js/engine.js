@@ -208,9 +208,11 @@
    *    Zero rigid EP-date binding: uses virtualCursor[courseId] from live doneEp!
    * -------------------------------------------------------------------------- */
   var COURSE_NOT_BEFORE = {
+    eng_main: '2027-01-22',
+    phy_ap39: '2027-01-22',
     posn_lab_mocks: '2027-02-01',
     tpat1_course: '2027-05-01',
-    eng_ielts: '2027-06-01',
+    eng_ielts: '2027-05-01',
     thai_social: '2027-08-01',
     eng_tgat1: '2027-08-01',
     eng_alevel: '2027-08-01',
@@ -442,8 +444,16 @@
     /* ---------------- ERA 1: POSN 81-DAY SPRINT (Dec 69 - 26 Feb 70) ---------------- */
     if (era === 'ERA1_POSN_SPRINT') {
       var posnTheoryChain = ['posn_rotation', 'posn_thermal', 'posn_em', 'posn_osc_optics'];
+      var isEngSprint = (dateStr >= '2027-01-22');
       var inFebProtected = (dateStr >= '2027-02-01');
       var inPosnTaper = (dateStr >= '2027-02-24');
+      var vocabMicroSlot = {
+        kind: 'VOCAB_10M',
+        time: '19:35–19:45',
+        tag: 'Vocab 10m',
+        title: '📖 เปิดเล่ม #3 Vocab กวาดศัพท์ 10 นาที (พักคลิป Main Eng ถึง 21 ม.ค. โฟกัสค่าย 2)',
+        detail: 'ประคองคลังศัพท์เบาๆ โดยไม่กวนเวลาฟิสิกส์ สอวน. และเริ่มสปริ้น Main Eng วันที่ 22 ม.ค. 70'
+      };
 
       if (inPosnTaper) {
         slots.push({
@@ -454,7 +464,6 @@
           detail: 'รักษาความสดสมองสูงสุดและเข้านอน 22:00–22:30 น. ก่อนเข้าค่าย 2 วันที่ 27 ก.พ.'
         });
       } else if (dateStr === '2026-12-10') {
-        // Constitution Day Public Holiday (Thu 10 Dec 69)
         slots.push({
           kind: 'DEEP_WORK',
           time: '09:00–12:00',
@@ -464,60 +473,84 @@
         });
         var holidayPosn = consumeSlot(state, cursor, posnTheoryChain, '19:15–21:45', 'POSN Video @1.0x', null, 2.5, dateStr);
         if (holidayPosn) slots.push(holidayPosn);
-        var holidayEng = consumeSlot(state, cursor, ['eng_main'], '18:20–19:00', 'ภาษา (หัวค่ำ)', null, 0.6, dateStr);
-        if (holidayEng) slots.unshift(holidayEng);
       } else if (dow >= 1 && dow <= 3) {
         // Mon - Wed
-        var engMW = consumeSlot(state, cursor, ['eng_main'], '19:10–19:45', 'ภาษา (หัวค่ำ)', null, 0.6, dateStr);
-        if (engMW) slots.push(engMW);
+        if (isEngSprint) {
+          var engMW = consumeSlot(state, cursor, ['eng_main'], '18:45–19:45', 'สปริ้นอิ้ง (หัวค่ำ)', null, 1.0, dateStr);
+          if (engMW) slots.push(engMW);
+        } else {
+          slots.push(vocabMicroSlot);
+        }
+        var mainChainMW = inFebProtected
+          ? ['posn_lab_mocks', 'phy_ap39', 'chem_l4']
+          : (isEngSprint ? ['posn_rotation', 'posn_thermal', 'posn_em', 'posn_osc_optics', 'phy_ap39', 'chem_l4'] : posnTheoryChain);
         var posnMW = consumeSlot(
           state,
           cursor,
-          inFebProtected ? ['posn_lab_mocks'] : posnTheoryChain,
+          mainChainMW,
           '20:00–22:30',
-          inFebProtected ? 'Protected Zone' : 'POSN @1.0x',
-          { kind: 'DEEP_WORK', time: '20:00–22:30', tag: inFebProtected ? 'Post-Mortem' : 'EYPT / POSN Buffer', title: inFebProtected ? 'ผ่าแผลข้อสอบ Mock & ซ่อมจุดอ่อนรายบท' : 'ทบทวนสมการหลักครบ 9 หมวด & Buffer แข่ง EYPT' },
+          inFebProtected ? 'Protected Zone / AP39' : 'POSN @1.0x',
+          { kind: 'DEEP_WORK', time: '20:00–22:30', tag: inFebProtected ? 'Post-Mortem' : 'POSN โจทย์', title: inFebProtected ? 'ผ่าแผลข้อสอบ Mock & ซ่อมจุดอ่อนรายบท' : 'ทบทวนสมการหลักครบ 9 หมวด & โจทย์ค่าย 2' },
           2.5,
           dateStr
         );
         if (posnMW) slots.push(posnMW);
       } else if (dow === 4) {
-        // Thu
-        var engThu = consumeSlot(state, cursor, ['eng_main'], '18:30–19:05', 'ภาษา (หัวค่ำ)', null, 0.6, dateStr);
-        if (engThu) slots.push(engThu);
-        if (inFebProtected) {
-          var labThu = consumeSlot(
-            state,
-            cursor,
-            ['posn_lab_mocks'],
-            '19:15–22:15',
-            'Lab Math / Mock',
-            { kind: 'DEEP_WORK', time: '19:15–21:30', tag: 'Mock Repair', title: 'ทวนสมการและเช็กมิติ/ลิมิต เตรียมสอบ Mock ถัดไป' },
-            3.0,
-            dateStr
-          );
-          if (labThu) slots.push(labThu);
+        // Thu (Home 17:30)
+        if (isEngSprint) {
+          var engThu = consumeSlot(state, cursor, ['eng_main'], '18:15–19:15', 'สปริ้นอิ้ง (หัวค่ำ)', null, 1.0, dateStr);
+          if (engThu) slots.push(engThu);
         } else {
           slots.push({
+            kind: 'VOCAB_10M',
+            time: '18:50–19:00',
+            tag: 'Vocab 10m',
+            title: '📖 เปิดเล่ม #3 Vocab กวาดศัพท์ 10 นาที (พักคลิป Main Eng ถึง 21 ม.ค.)',
+            detail: 'เตรียมลุยบล็อกฟิสิกส์ค่าย 2 เต็มสูบ 19:15–22:15 น.'
+          });
+        }
+        var thuChain = inFebProtected
+          ? ['posn_lab_mocks', 'phy_ap39']
+          : (isEngSprint ? ['posn_osc_optics', 'phy_ap39', 'chem_l4'] : posnTheoryChain);
+        var thuMain = consumeSlot(
+          state,
+          cursor,
+          thuChain,
+          '19:15–22:15',
+          inFebProtected ? 'Lab Math / Mock' : 'POSN Sprint',
+          {
             kind: 'DEEP_WORK',
             time: '19:15–22:15',
             tag: 'POSN โจทย์ 60/40',
             title: '✍️ POSN Symbolic Problem Solving (ปิดหนังสือทำโจทย์ Topics ศูนย์สอบ)',
             detail: 'เช็ก Dimensional Analysis และ Limiting Cases ทุกข้อ + จด Error Log 3 สี'
+          },
+          3.0,
+          dateStr
+        );
+        if (thuMain) slots.push(thuMain);
+      } else if (dow === 5) {
+        // Fri (Home 17:30)
+        if (isEngSprint) {
+          var engFri = consumeSlot(state, cursor, ['eng_main'], '18:15–19:15', 'สปริ้นอิ้ง (หัวค่ำ)', null, 1.0, dateStr);
+          if (engFri) slots.push(engFri);
+        } else {
+          slots.push({
+            kind: 'VOCAB_10M',
+            time: '18:50–19:00',
+            tag: 'Vocab 10m',
+            title: '📖 เปิดเล่ม #3 Vocab กวาดศัพท์ 10 นาที (พักคลิป Main Eng ถึง 21 ม.ค.)',
+            detail: 'ต่อด้วย Chem L4 ประจำวันศุกร์ 19:15–22:00 น.'
           });
         }
-      } else if (dow === 5) {
-        // Fri
-        var engFri = consumeSlot(state, cursor, ['eng_main'], '18:30–19:05', 'ภาษา (หัวค่ำ)', null, 0.6, dateStr);
-        if (engFri) slots.push(engFri);
-        var chemFri = consumeSlot(state, cursor, ['chem_l4', 'chem_uc18'], '19:15–22:00', 'เคมีประคองค่าย', null, 2.75, dateStr);
+        var chemFri = consumeSlot(state, cursor, ['chem_l4', 'chem_uc18'], '19:15–22:00', 'เคมีวันศุกร์', null, 2.75, dateStr);
         if (chemFri) slots.push(chemFri);
       } else if (dow === 6) {
-        // Sat (09:00-12:00 + 13:30-16:30 + 19:30-21:30 light)
+        // Sat (09:00-12:00 + 13:30-16:30 + 19:30-21:30 light/Eng sprint)
         var satMorn = consumeSlot(
           state,
           cursor,
-          inFebProtected ? ['posn_lab_mocks'] : posnTheoryChain,
+          inFebProtected ? ['posn_lab_mocks'] : (isEngSprint ? ['posn_osc_optics', 'phy_ap39', 'chem_l4'] : posnTheoryChain),
           '09:00–12:00',
           inFebProtected ? 'เสาร์เช้า (Timed Mock)' : 'เสาร์กะเช้า (3h)',
           { kind: 'DEEP_WORK', time: '09:00–12:00', tag: 'เสาร์กะเช้า (3h)', title: 'ซ้อมโจทย์โอลิมปิกจับเวลาจริงรอบเช้า 09:00 น.' },
@@ -529,31 +562,46 @@
         var satAft = consumeSlot(state, cursor, ['bio_tinbio', 'bio_essential'], '13:30–16:30', 'เสาร์กะบ่าย (3h)', null, 3.0, dateStr);
         if (satAft) slots.push(satAft);
 
-        var satEve = consumeSlot(state, cursor, ['eng_main'], '19:30–20:15', 'เสาร์ค่ำเบาๆ', null, 0.6, dateStr);
-        if (satEve) slots.push(satEve);
-        slots.push({
-          kind: 'BUFFER',
-          time: '20:15–21:30',
-          tag: 'Homework Buffer',
-          title: '📘 เคลียร์การบ้านของคอร์ส / การบ้านโรงเรียนเบาๆ (ห้ามอัดคำนวณหนักใหม่)',
-          detail: 'เข้านอน 22:30 น. เพื่อตื่น 07:30 น. วันอาทิตย์อย่างสดชื่น'
-        });
+        if (isEngSprint) {
+          var satEve = consumeSlot(state, cursor, ['eng_main'], '19:30–21:30', 'เสาร์ค่ำสปริ้นอิ้ง (2h)', null, 2.0, dateStr);
+          if (satEve) slots.push(satEve);
+        } else {
+          slots.push({
+            kind: 'BUFFER',
+            time: '19:30–21:30',
+            tag: 'Homework & Vocab',
+            title: '📘 ส่อง #3 Vocab 15 นาที + เคลียร์การบ้านของคอร์ส/โรงเรียนเบาๆ (ห้ามอัดคำนวณหนักใหม่)',
+            detail: 'เข้านอน 22:30 น. เพื่อตื่น 07:30 น. วันอาทิตย์อย่างสดชื่น'
+          });
+        }
       } else if (dow === 0) {
         // Sun (09:00-12:00 + 13:30-16:30 + 19:30-21:30 Review)
-        slots.push({
-          kind: 'DEEP_WORK',
-          time: '09:00–12:00',
-          tag: inFebProtected ? 'Post-Mortem Mock' : 'อาทิตย์กะเช้า (3h)',
-          title: inFebProtected ? '🔍 Post-Mortem ผ่าแผลข้อสอบ Timed Mock ลงสมุด Error Log 3 สี' : '🔥 POSN Unseen Symbolic Problems (ซ้อมสมองสดรอบเช้า 09:00–12:00)',
-          detail: 'ทำโจทย์ Tier 1 แบบปิดชีต 100% พร้อมเช็ก Dimensional Analysis'
-        });
-        slots.push({
-          kind: 'DEEP_WORK',
-          time: '13:30–16:30',
-          tag: 'อาทิตย์กะบ่าย (3h)',
-          title: '🛠️ ซ่อมโจทย์จุดที่พลาด + เก็บตกโจทย์คงค้างประจำสัปดาห์',
-          detail: 'พักเย็นยาว 16:30–19:30 น. ออกกำลังกาย/กินข้าว'
-        });
+        var sunMorn = (!inFebProtected && !isEngSprint)
+          ? consumeSlot(state, cursor, posnTheoryChain, '09:00–12:00', 'อาทิตย์กะเช้า (เร่งปิดค่าย 2)', null, 3.0, dateStr)
+          : null;
+        if (sunMorn) {
+          slots.push(sunMorn);
+        } else {
+          slots.push({
+            kind: 'DEEP_WORK',
+            time: '09:00–12:00',
+            tag: inFebProtected ? 'Post-Mortem Mock' : 'อาทิตย์กะเช้า (3h)',
+            title: inFebProtected ? '🔍 Post-Mortem ผ่าแผลข้อสอบ Timed Mock ลงสมุด Error Log 3 สี' : '🔥 POSN Unseen Symbolic Problems (ซ้อมสมองสดรอบเช้า 09:00–12:00)',
+            detail: 'ทำโจทย์ Tier 1 แบบปิดชีต 100% พร้อมเช็ก Dimensional Analysis'
+          });
+        }
+        if (isEngSprint && !inFebProtected) {
+          var sunAftAp = consumeSlot(state, cursor, ['posn_osc_optics', 'phy_ap39'], '13:30–16:30', 'อาทิตย์กะบ่าย (3h)', null, 3.0, dateStr);
+          if (sunAftAp) slots.push(sunAftAp);
+        } else {
+          slots.push({
+            kind: 'DEEP_WORK',
+            time: '13:30–16:30',
+            tag: 'อาทิตย์กะบ่าย (3h)',
+            title: '🛠️ ซ่อมโจทย์จุดที่พลาด + เก็บตกโจทย์คงค้างประจำสัปดาห์',
+            detail: 'พักเย็นยาว 16:30–19:30 น. ออกกำลังกาย/กินข้าว'
+          });
+        }
         slots.push(buildEveningReviewSlot());
       }
 
@@ -599,7 +647,7 @@
           : ((dow % 2 === 1) ? ['math_tcas', 'phy_ap39'] : ['phy_ap39', 'math_tcas']);
         var aftChain = isOct
           ? ((dow % 2 === 1) ? ['tpat1_course', 'thai_social', 'eng_tgat1', 'eng_alevel'] : ['thai_social', 'eng_alevel', 'eng_tgat1', 'tpat1_course'])
-          : ((dow % 2 === 1) ? ['bio_tinbio', 'bio_essential', 'chem_l4', 'chem_uc18'] : ['chem_l4', 'chem_uc18', 'bio_tinbio', 'bio_essential']);
+          : ((dow % 2 === 1) ? ['bio_tinbio', 'chem_l4', 'bio_essential', 'chem_uc18'] : ['chem_l4', 'bio_tinbio', 'chem_uc18', 'bio_essential']);
         var eveChain = isOct
           ? ['thai_social', 'eng_tgat1', 'eng_alevel']
           : ['eng_main', 'eng_ielts'];
@@ -608,7 +656,7 @@
           { kind: 'PHASE4_DRILL', time: '09:00–12:00', tag: 'Phase 3–4', title: 'ประเดิมข้อสอบจริง A-Level ปี 64–67 รอบเช้า (จับเวลา + 2B)' }, 3.0, dateStr);
         var aSlot = consumeSlot(state, cursor, aftChain, '13:30–16:30', 'กะบ่าย (3h)',
           { kind: 'PHASE4_DRILL', time: '13:30–16:30', tag: 'Phase 3–4', title: 'ประเดิมข้อสอบจริง A-Level ปี 64–67 รอบบ่าย' }, 3.0, dateStr);
-        var eSlot = consumeSlot(state, cursor, eveChain, '19:30–21:30', 'กะค่ำ (ภาษา/จำ)', null, 2.0, dateStr);
+        var eSlot = consumeSlot(state, cursor, eveChain, '19:30–22:00', isOct ? 'กะค่ำ (ภาษา/จำ)' : 'กะค่ำสปริ้นภาษา (2.5h)', null, 2.5, dateStr);
         if (mSlot) slots.push(mSlot);
         if (aSlot) slots.push(aSlot);
         if (eSlot) slots.push(eSlot);
