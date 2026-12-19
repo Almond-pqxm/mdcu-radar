@@ -86,9 +86,9 @@
         hoursPerUnit: 3.11, // ~28h in Branch A
         speed: '1.0x',
         phase: 'P1-P2',
-        windowText: '11 – 31 ม.ค. 70',
+        windowText: 'จบคลิป 21 ม.ค. 70',
         prereqId: 'posn_em',
-        note: 'Hard Gate: ปิดทฤษฎีครบ 9 หมวดภายใน 31 ม.ค. 70 ห้ามไหลเข้า ก.พ.'
+        note: 'โฟกัสปิดทุกคอร์สค่าย 2 ภายใน 21 ม.ค. 70 (Hard Gate ไม่เกิน 31 ม.ค.)'
       },
       {
         id: 'posn_lab_mocks',
@@ -221,10 +221,10 @@
         hoursPerUnit: 1.41, // 83 EP = ~117.0h @2.0x
         speed: '2.0x',
         phase: 'P1',
-        windowText: '19 เม.ย. – 15 มิ.ย. 70',
+        windowText: '22 ม.ค. – พ.ค. 70',
         prereqId: null,
-        pausedDuringPosn: true,
-        note: 'พักช่วงค่าย 2; ดูครบ 100% ทุก EP ที่สปีด 2.0x'
+        pausedDuringPosn: false,
+        note: 'เริ่มเติมหลังคลิปค่าย 2 จบ (22 ม.ค.) + เร่งปิดเทอมใหญ่ ดูครบ 100% ที่สปีด 2.0x'
       },
       {
         id: 'phy_ap25',
@@ -298,9 +298,9 @@
         hoursPerUnit: 0.48, // 255 EP = ~122h @1.0x-1.3x
         speed: '1.0x–1.3x',
         phase: 'P1',
-        windowText: 'ธ.ค. 69 – 25 มิ.ย. 70',
+        windowText: 'สปริ้น 22 ม.ค. – 5 พ.ค. 70',
         prereqId: null,
-        note: 'ห้ามข้ามคลิป 100% (Grammar 1–142 | Reading 143–213 | Vocab 214–283)'
+        note: 'พักคลิปถึง 21 ม.ค. (ส่อง #3 Vocab 10m) → สปริ้นจบต้น พ.ค. ครบ 100% (283 EP)'
       },
       {
         id: 'eng_ielts',
@@ -313,9 +313,9 @@
         hoursPerUnit: 1.0,
         speed: '1.0x',
         phase: 'P2',
-        windowText: '1 มิ.ย. – 31 ก.ค. 70',
+        windowText: 'พ.ค. – 31 ก.ค. 70',
         prereqId: null,
-        note: 'เจาะ W/S/L + Cambridge 15–19 → สอบปลาย ก.ค./ต้น ส.ค. 70'
+        note: 'เริ่มทันทีหลัง Main Eng จบต้น พ.ค. → สอบปลาย ก.ค./ต้น ส.ค. 70'
       },
       {
         id: 'eng_tgat1',
